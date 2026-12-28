@@ -74,7 +74,9 @@
         input, select { width: 100%; padding: 10px; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
         #username { margin-bottom: 12px; text-align: center; text-transform: uppercase; }
         button.btn-main { width: 100%; padding: 11px 16px; background: linear-gradient(135deg, #fbbf24, #d97706); color: #0f172a; border: none; border-radius: 8px; font-weight: bold; font-size: 15px; cursor: pointer; }
+        button.btn-main:disabled { opacity: 0.5; cursor: not-allowed; }
         button.btn-secondary { padding: 9px 14px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid var(--accent); border-radius: 8px; font-weight: bold; cursor: pointer; }
+        button.btn-danger { padding: 9px 14px; background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid #ef4444; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 8px; }
         .app-view { display: none; text-align: left; }
         .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #334155; margin-bottom: 18px; }
         .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
@@ -105,6 +107,79 @@
         .podium-card.second { border: 2px solid var(--silver); }
         .podium-card.third { border: 2px solid var(--bronze); }
         .podium-medal { font-size: 32px; line-height: 1; margin-bottom: 6px; }
+
+        /* --- ESTILOS DEL ANOTADOR EN VIVO (MÓDULO AISLADO) --- */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(9, 14, 26, 0.82);
+            backdrop-filter: blur(4px);
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            z-index: 9999;
+        }
+        .modal-backdrop.open { display: flex; }
+        .scorekeeper-modal {
+            width: 100%;
+            max-width: 440px;
+            background: #1e293b;
+            border: 2px solid var(--primary);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 20px 48px rgba(0,0,0,0.65);
+        }
+        .sk-teams {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 14px 0;
+        }
+        .sk-team-box {
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+        .sk-team-name {
+            font-size: 12px;
+            color: var(--primary);
+            font-weight: bold;
+            min-height: 32px;
+        }
+        .sk-total {
+            font-size: 38px;
+            font-weight: bold;
+            color: var(--text);
+            margin: 6px 0 10px;
+        }
+        .sk-input-group { display: flex; gap: 8px; margin-bottom: 6px; }
+        .sk-input {
+            text-align: center;
+            font-size: 22px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            border: 1px solid var(--accent);
+            flex: 1;
+        }
+        .sk-log {
+            max-height: 110px;
+            overflow-y: auto;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 12px;
+            margin-bottom: 12px;
+            color: #cbd5e1;
+        }
+        .sk-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
     </style>
 </head>
 <body>
@@ -214,13 +289,56 @@
         </div>
     </div>
 
+    <!-- MODAL DEL ANOTADOR EN VIVO -->
+    <div class="modal-backdrop" id="scorekeeper-backdrop">
+        <div class="scorekeeper-modal">
+            <div class="table-card-header" style="margin-bottom:4px;">
+                <span id="sk-title">Anotador — Mesa</span>
+                <span id="sk-meta-label" style="color:var(--primary);">Meta: 200</span>
+            </div>
+            <div class="subtitle" id="sk-lock-info" style="text-align:left; font-size:12px; margin-bottom:10px;"></div>
+            <div class="sk-teams">
+                <div class="sk-team-box">
+                    <div class="sk-team-name" id="sk-p1-name">Pareja 1</div>
+                    <div class="sk-total" id="sk-p1-total">0</div>
+                    <div class="sk-input-group">
+                        <input type="text" inputmode="numeric" maxlength="3" class="sk-input" id="sk-p1-input" placeholder="0" autocomplete="off">
+                        <button type="button" class="btn-secondary" onclick="skSubmit('p1')">✓</button>
+                    </div>
+                </div>
+                <div class="sk-team-box">
+                    <div class="sk-team-name" id="sk-p2-name">Pareja 2</div>
+                    <div class="sk-total" id="sk-p2-total">0</div>
+                    <div class="sk-input-group">
+                        <input type="text" inputmode="numeric" maxlength="3" class="sk-input" id="sk-p2-input" placeholder="0" autocomplete="off">
+                        <button type="button" class="btn-secondary" onclick="skSubmit('p2')">✓</button>
+                    </div>
+                </div>
+            </div>
+            <div class="subtitle" style="font-size:11px; text-align:center; margin-bottom:8px;">
+                Escribe la puntuación y presiona <b>Enter</b> o el check (✓).
+            </div>
+            <div class="sk-log" id="sk-log">Sin manos anotadas todavía.</div>
+            <div class="sk-actions">
+                <button type="button" class="btn-secondary" onclick="skUndo()">Deshacer última mano</button>
+                <button type="button" class="btn-main" onclick="skCloseModal()">Cerrar ventana</button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        const ANOTADOR_ACTIVO = true;
+
         const ADMIN_NAME = "POETA";
         const EXACT_CLOSURE_COUNTS = new Set([4, 5, 8, 9, 12, 13]);
         let selectedPoints = 200;
         let selectedPlayers = null;
         let selectedModalidad = "A";
+        let currentUserName = "";
+        let isAdmin = false;
         let tournamentState = null;
+
+        let activeSkContext = null;
 
         const SCHEDULES = {
             4: [
@@ -366,6 +484,8 @@
                         parsed.recordedRounds = parsed.recordedRounds || {};
                         parsed.recordedTables = parsed.recordedTables || {};
                         parsed.byeAwardedRounds = parsed.byeAwardedRounds || {};
+                        parsed.tableResults = parsed.tableResults || {};
+                        parsed.liveScores = parsed.liveScores || {};
                         return parsed;
                     }
                 } catch (_) {}
@@ -378,7 +498,9 @@
                 maxRounds: schedule.length,
                 recordedRounds: {},
                 recordedTables: {},
-                byeAwardedRounds: {}
+                byeAwardedRounds: {},
+                tableResults: {},
+                liveScores: {}
             };
         }
         function persistState() {
@@ -389,9 +511,11 @@
             const name = document.getElementById('username').value.trim().toUpperCase();
             if (!name) return alert("Ingresa tu nombre.");
             if (!selectedPlayers) return alert("Selecciona la cantidad de atletas.");
+            currentUserName = name;
+            isAdmin = (name === ADMIN_NAME);
             tournamentState = loadOrInitState(selectedPoints, selectedPlayers, selectedModalidad);
             const closureTag = EXACT_CLOSURE_COUNTS.has(selectedPlayers) ? "Cierre exacto" : "Parcial";
-            document.getElementById('active-user').textContent = "Administrador: " + ADMIN_NAME;
+            document.getElementById('active-user').textContent = isAdmin ? ("Administrador: " + ADMIN_NAME) : ("Usuario: " + currentUserName + " (Solo Anotador)");
             document.getElementById('badge-points').textContent = "Meta: " + selectedPoints + " pts";
             document.getElementById('badge-players').textContent = "Atletas: " + selectedPlayers;
             document.getElementById('badge-format').textContent =
@@ -471,10 +595,15 @@
                 const [mano, trasmano, pie, cola] = seats;
                 const key = r + "_" + tIdx;
                 const alreadyRecorded = Boolean(tournamentState.recordedTables[key]);
+                const savedRes = tournamentState.tableResults[key];
+                const live = tournamentState.liveScores[key] || { p1: 0, p2: 0, lockedBy: null, log: [] };
+                const val1 = alreadyRecorded && savedRes ? savedRes.p1 : (live.p1 > 0 ? live.p1 : '');
+                const val2 = alreadyRecorded && savedRes ? savedRes.p2 : (live.p2 > 0 ? live.p2 : '');
+                const canEditDirectly = isAdmin && !alreadyRecorded;
                 const card = document.createElement('div');
                 card.className = 'table-card';
                 card.innerHTML =
-                    '<div class="table-card-header"><span>Mesa ' + (tIdx + 1) + '</span><span>' + (alreadyRecorded ? 'Anotada ✓' : 'Pendiente') + '</span></div>' +
+                    '<div class="table-card-header"><span>Mesa ' + (tIdx + 1) + (live.lockedBy && !alreadyRecorded ? ' · 🔒 ' + escapeHtml(live.lockedBy) : '') + '</span><span>' + (alreadyRecorded ? 'Anotada ✓' : 'Pendiente') + '</span></div>' +
                     '<div class="mesa-grid">' +
                     '<div><label>MANO</label><input type="text" readonly value="' + escapeHtml(players[mano].name || ("Jugador " + (mano + 1))) + '"></div>' +
                     '<div><label>TRASMANO</label><input type="text" readonly value="' + escapeHtml(players[trasmano].name || ("Jugador " + (trasmano + 1))) + '"></div>' +
@@ -482,27 +611,56 @@
                     '<div><label>COLA</label><input type="text" readonly value="' + escapeHtml(players[cola].name || ("Jugador " + (cola + 1))) + '"></div>' +
                     '</div>' +
                     '<div class="mesa-grid">' +
-                    '<div><label>Pts Pareja 1 (MANO/PIE)</label><input type="number" min="0" id="r' + r + '_t' + tIdx + '_p1" ' + (alreadyRecorded ? 'disabled' : '') + '></div>' +
-                    '<div><label>Pts Pareja 2 (TRASMANO/COLA)</label><input type="number" min="0" id="r' + r + '_t' + tIdx + '_p2" ' + (alreadyRecorded ? 'disabled' : '') + '></div>' +
+                    '<div><label>Pts Pareja 1 (MANO/PIE)</label><input type="number" min="0" id="r' + r + '_t' + tIdx + '_p1" value="' + val1 + '" ' + (canEditDirectly ? '' : 'disabled') + '></div>' +
+                    '<div><label>Pts Pareja 2 (TRASMANO/COLA)</label><input type="number" min="0" id="r' + r + '_t' + tIdx + '_p2" value="' + val2 + '" ' + (canEditDirectly ? '' : 'disabled') + '></div>' +
                     '</div>';
+
+                if (ANOTADOR_ACTIVO && !alreadyRecorded) {
+                    const isLockedByOther = Boolean(live.lockedBy && live.lockedBy !== currentUserName && !isAdmin);
+                    const btnSk = document.createElement('button');
+                    btnSk.type = 'button';
+                    btnSk.className = 'btn-secondary';
+                    btnSk.style.width = '100%';
+                    btnSk.style.marginBottom = '8px';
+                    btnSk.disabled = isLockedByOther;
+                    btnSk.textContent = isLockedByOther
+                        ? ('🔒 Anotador en uso por ' + live.lockedBy)
+                        : ('📝 Abrir Anotador Mesa ' + (tIdx + 1));
+                    btnSk.onclick = () => openScorekeeper(r, tIdx, seats);
+                    card.appendChild(btnSk);
+                }
+
                 const btn = document.createElement('button');
-                btn.type = 'button'; btn.className = 'btn-main';
-                btn.textContent = alreadyRecorded ? "Mesa " + (tIdx + 1) + " Registrada" : "Anotar Mesa " + (tIdx + 1);
-                btn.disabled = alreadyRecorded;
+                btn.type = 'button';
+                btn.className = 'btn-main';
+                btn.textContent = alreadyRecorded ? "Mesa " + (tIdx + 1) + " Registrada" : (isAdmin ? "Guardar / Anotar Mesa " + (tIdx + 1) : "Esperando llegada a " + tournamentState.points + " pts");
+                btn.disabled = alreadyRecorded || (!isAdmin && ANOTADOR_ACTIVO);
                 btn.onclick = () => recordTableMatch(r, tIdx, seats);
                 card.appendChild(btn);
+
+                if (alreadyRecorded && isAdmin) {
+                    const btnReopen = document.createElement('button');
+                    btnReopen.type = 'button';
+                    btnReopen.className = 'btn-danger';
+                    btnReopen.textContent = 'Editar / Reabrir Mesa ' + (tIdx + 1) + ' (Solo POETA)';
+                    btnReopen.onclick = () => reopenTableMatch(r, tIdx, seats);
+                    card.appendChild(btnReopen);
+                }
+
                 container.appendChild(card);
             });
         }
-        function recordTableMatch(round, tableIdx, seats) {
+
+        function recordTableMatch(round, tableIdx, seats, forcedP1 = null, forcedP2 = null) {
             const key = round + "_" + tableIdx;
             if (tournamentState.recordedTables[key]) return alert("Esta mesa ya fue registrada.");
             const [mano, trasmano, pie, cola] = seats;
-            const p1Val = document.getElementById('r' + round + '_t' + tableIdx + '_p1').value;
-            const p2Val = document.getElementById('r' + round + '_t' + tableIdx + '_p2').value;
+            const p1Val = forcedP1 !== null ? String(forcedP1) : document.getElementById('r' + round + '_t' + tableIdx + '_p1').value;
+            const p2Val = forcedP2 !== null ? String(forcedP2) : document.getElementById('r' + round + '_t' + tableIdx + '_p2').value;
             const p1 = Number(p1Val), p2 = Number(p2Val);
             if (p1Val === '' || p2Val === '' || Number.isNaN(p1) || Number.isNaN(p2) || p1 < 0 || p2 < 0) return alert("Ingresa puntajes válidos.");
             if (p1 === p2) return alert("No puede haber empate.");
+
             const p1Won = p1 > p2, diff = Math.abs(p1 - p2);
             [mano, pie].forEach(idx => {
                 const pl = tournamentState.players[idx];
@@ -514,12 +672,18 @@
                 pl.pf += p2; pl.pc += p1;
                 if (!p1Won) { pl.jg += 1; pl.diff += diff; } else { pl.jp += 1; pl.diff -= diff; }
             });
+
             tournamentState.recordedTables[key] = true;
+            tournamentState.tableResults[key] = { p1, p2, seats };
+            if (tournamentState.liveScores[key]) {
+                tournamentState.liveScores[key].lockedBy = null;
+            }
             const names = tournamentState.players.map((p, i) => p.name || ("Jugador " + (i + 1)));
             tournamentState.matches.unshift({
                 round, table: tableIdx + 1,
                 summary: "R" + round + " M" + (tableIdx + 1) + " · " + names[mano] + "/" + names[pie] + " (" + p1 + ") vs " + names[trasmano] + "/" + names[cola] + " (" + p2 + ")"
             });
+
             const roundData = getSchedule(tournamentState.count, tournamentState.mod)[round - 1];
             const allDone = roundData.tables.every((_, i) => tournamentState.recordedTables[round + "_" + i]);
             if (allDone) {
@@ -536,6 +700,154 @@
             }
             persistState(); renderAll();
         }
+
+        function reopenTableMatch(round, tableIdx, seats) {
+            if (!isAdmin) return alert("Solo POETA puede modificar resultados.");
+            const key = round + "_" + tableIdx;
+            const prev = tournamentState.tableResults[key];
+            if (!prev) return;
+
+            const nuevoP1 = prompt("Nuevo puntaje Pareja 1 (MANO/PIE) para continuar jugando:", String(prev.p1));
+            if (nuevoP1 === null) return;
+            const nuevoP2 = prompt("Nuevo puntaje Pareja 2 (TRASMANO/COLA) para continuar jugando:", String(prev.p2));
+            if (nuevoP2 === null) return;
+
+            const n1 = Math.max(0, Math.min(tournamentState.points - 1, Number(nuevoP1)));
+            const n2 = Math.max(0, Math.min(tournamentState.points - 1, Number(nuevoP2)));
+            if (Number.isNaN(n1) || Number.isNaN(n2)) return alert("Puntajes inválidos.");
+
+            const [mano, trasmano, pie, cola] = seats;
+            const p1Won = prev.p1 > prev.p2, diff = Math.abs(prev.p1 - prev.p2);
+            [mano, pie].forEach(idx => {
+                const pl = tournamentState.players[idx];
+                pl.pf -= prev.p1; pl.pc -= prev.p2;
+                if (p1Won) { pl.jg -= 1; pl.diff -= diff; } else { pl.jp -= 1; pl.diff += diff; }
+            });
+            [trasmano, cola].forEach(idx => {
+                const pl = tournamentState.players[idx];
+                pl.pf -= prev.p2; pl.pc -= prev.p1;
+                if (!p1Won) { pl.jg -= 1; pl.diff -= diff; } else { pl.jp -= 1; pl.diff += diff; }
+            });
+
+            const roundData = getSchedule(tournamentState.count, tournamentState.mod)[round - 1];
+            if (tournamentState.byeAwardedRounds[round] && roundData.bye.length) {
+                roundData.bye.forEach(idx => { tournamentState.players[idx].jg -= 1; });
+                delete tournamentState.byeAwardedRounds[round];
+            }
+            delete tournamentState.recordedRounds[round];
+            delete tournamentState.recordedTables[key];
+            delete tournamentState.tableResults[key];
+
+            tournamentState.matches = tournamentState.matches.filter(m => !(m.round === round && (m.table === tableIdx + 1 || m.table === 0)));
+
+            tournamentState.liveScores[key] = {
+                p1: n1,
+                p2: n2,
+                lockedBy: null,
+                log: [{ side: "SYS", pts: 0, note: "Ajuste POETA: " + n1 + " - " + n2 }]
+            };
+            tournamentState.activeRound = round;
+            persistState();
+            renderAll();
+        }
+
+        function openScorekeeper(round, tableIdx, seats) {
+            const key = round + "_" + tableIdx;
+            if (!tournamentState.liveScores[key]) {
+                tournamentState.liveScores[key] = { p1: 0, p2: 0, lockedBy: null, log: [] };
+            }
+            const live = tournamentState.liveScores[key];
+            if (live.lockedBy && live.lockedBy !== currentUserName && !isAdmin) {
+                return alert("Esta mesa ya está abierta por " + live.lockedBy + ".");
+            }
+            live.lockedBy = currentUserName;
+            activeSkContext = { round, tableIdx, seats, key };
+            persistState();
+            renderRoundTables();
+            renderScorekeeperUI();
+            document.getElementById('scorekeeper-backdrop').classList.add('open');
+            setTimeout(() => document.getElementById('sk-p1-input').focus(), 60);
+        }
+
+        function renderScorekeeperUI() {
+            if (!activeSkContext) return;
+            const { round, tableIdx, seats, key } = activeSkContext;
+            const [mano, trasmano, pie, cola] = seats;
+            const names = tournamentState.players.map((p, i) => p.name || ("Jugador " + (i + 1)));
+            const live = tournamentState.liveScores[key];
+
+            document.getElementById('sk-title').textContent = "Anotador — R" + round + " Mesa " + (tableIdx + 1);
+            document.getElementById('sk-meta-label').textContent = "Meta: " + tournamentState.points + " pts";
+            document.getElementById('sk-lock-info').textContent = "🔒 Bloqueado por: " + (live.lockedBy || currentUserName);
+            document.getElementById('sk-p1-name').textContent = names[mano] + " / " + names[pie];
+            document.getElementById('sk-p2-name').textContent = names[trasmano] + " / " + names[cola];
+            document.getElementById('sk-p1-total').textContent = String(live.p1);
+            document.getElementById('sk-p2-total').textContent = String(live.p2);
+
+            // Registrar listeners para la tecla Enter
+            const p1Inp = document.getElementById('sk-p1-input');
+            const p2Inp = document.getElementById('sk-p2-input');
+            p1Inp.onkeydown = (e) => { if (e.key === 'Enter') skSubmit('p1'); };
+            p2Inp.onkeydown = (e) => { if (e.key === 'Enter') skSubmit('p2'); };
+
+            const logDiv = document.getElementById('sk-log');
+            if (!live.log.length) {
+                logDiv.textContent = "Sin manos anotadas todavía.";
+            } else {
+                logDiv.innerHTML = live.log.slice().reverse().map(item => {
+                    if (item.side === "SYS") return "<div>• <b>" + escapeHtml(item.note) + "</b></div>";
+                    const label = item.side === "p1" ? (names[mano] + "/" + names[pie]) : (names[trasmano] + "/" + names[cola]);
+                    return "<div>• +" + item.pts + " → " + escapeHtml(label) + "</div>";
+                }).join("");
+            }
+        }
+
+        function skSubmit(side) {
+            if (!activeSkContext) return;
+            const inp = document.getElementById(side === 'p1' ? 'sk-p1-input' : 'sk-p2-input');
+            const rawVal = inp.value.trim();
+            if (!rawVal) return;
+            const digits = rawVal.replace(/\D/g, "");
+            if (!digits) return;
+            const pts = Number(digits);
+            if (Number.isNaN(pts) || pts < 0) return;
+
+            const { round, tableIdx, seats, key } = activeSkContext;
+            const live = tournamentState.liveScores[key];
+
+            live[side] = Math.min(tournamentState.points, live[side] + pts);
+            live.log.push({ side, pts });
+
+            inp.value = '';
+
+            persistState();
+            renderScorekeeperUI();
+
+            if (live.p1 >= tournamentState.points || live.p2 >= tournamentState.points) {
+                const finalP1 = Math.min(tournamentState.points, live.p1);
+                const finalP2 = Math.min(tournamentState.points, live.p2);
+                skCloseModal();
+                recordTableMatch(round, tableIdx, seats, finalP1, finalP2);
+            }
+        }
+
+        function skUndo() {
+            if (!activeSkContext) return;
+            const { key } = activeSkContext;
+            const live = tournamentState.liveScores[key];
+            const last = live.log.pop();
+            if (!last || last.side === "SYS") return;
+            live[last.side] = Math.max(0, live[last.side] - last.pts);
+            persistState();
+            renderScorekeeperUI();
+        }
+
+        function skCloseModal() {
+            document.getElementById('scorekeeper-backdrop').classList.remove('open');
+            activeSkContext = null;
+            renderRoundTables();
+        }
+
         function calcAvg(p) { const t = p.jg + p.jp; return t ? (p.jg / t) * 1000 : 0; }
         function getSortedStandings() {
             return tournamentState.players
@@ -581,11 +893,21 @@
         function resetMatches() {
             if (!tournamentState || !confirm("¿Borrar partidas, nombres y reiniciar el ranking de este torneo?")) return;
             tournamentState.players.forEach(p => { p.name = ""; p.jg = 0; p.jp = 0; p.pf = 0; p.pc = 0; p.diff = 0; });
-            tournamentState.matches = []; tournamentState.recordedRounds = {}; tournamentState.recordedTables = {}; tournamentState.byeAwardedRounds = {}; tournamentState.activeRound = 1;
+            tournamentState.matches = [];
+            tournamentState.recordedRounds = {};
+            tournamentState.recordedTables = {};
+            tournamentState.byeAwardedRounds = {};
+            tournamentState.tableResults = {};
+            tournamentState.liveScores = {};
+            tournamentState.activeRound = 1;
             persistState(); renderAll();
         }
         function escapeHtml(str) {
-            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
         }
     </script>
 </body>
